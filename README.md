@@ -4,8 +4,8 @@
 
 | 复制订阅链接 | 功能 |
 | --- | --- |
-| [Spotify 广告过滤](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify.stoverride) | 过滤首页和搜索页部分广告，拒绝部分广告请求。无法保证移除音频广告。 |
-| [Spotify 双语歌词](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify-Lyrics.stoverride) | 歌词补全、简体中文翻译及播放页浮动歌词处理。默认译文在上，无需百度密钥。 |
+| [Spotify 广告过滤](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify.stoverride) | 过滤首页和搜索页部分广告，清空近期广告接口返回的广告列表，拒绝部分广告请求。无法保证移除音频广告。 |
+| [Spotify 双语歌词](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify-Lyrics.stoverride) | 歌词补全、简体中文翻译及播放页双语歌词预览。默认译文在上，无需百度密钥。 |
 
 ## 安装与验证
 
@@ -24,6 +24,14 @@
 - HTTPS 解密使 Stash 能看到匹配主机的明文流量。歌词模块会处理播放状态和歌曲信息，可能向网易云、LRCLIB 及第三方翻译服务发送歌曲信息或歌词文本。介意时只启用广告过滤。
 - 广告覆写直接引用[固定版本的第三方脚本](https://github.com/LOWERTOP/Shadowrocket-First/blob/164becd1a976eb515326e8851a3b4074ee4cb0b4/JS/Spotify.js)。歌词覆写引用固定版本脚本。要切换脚本版本，请更新覆写订阅。首次运行会下载同一上游版本，仅提取歌词函数，用 [js-sha256](https://github.com/emn178/js-sha256) 校验后缓存。每次执行前再次校验，下载或校验失败会保留原响应。
 - 在 iOS 的 Stash 5.1.2 上实测，主歌词接口 `color-lyrics` 成功取得译文并返回改写后的 Protobuf 响应。滚动卡片接口 `scrollsita` 也触发了脚本，该次响应原样放行，尚未验证浮动歌词显示。效果取决于客户端版本、响应格式和外部服务可用性。
+
+## 播放页
+
+更新上表两个订阅并重新打开 Spotify。如果之前用的是带提交编号的固定版订阅，需切换到上表的 main 地址，停用重复的旧版本。已有缓存可能要等下次刷新才会变化。
+
+- **近期广告**。广告覆写只处理 `/podcast-ap4p/leavebehinds/ads` 成功返回的列表，保留请求编号和其他字段。`spotify-pass-recent` 的 `removed=N` 表示清空的条目数。0 表示服务端本来就返回了空列表。已有本地卡片或其他来源的广告仍可能显示。
+- **歌词预览**。播放页预览和完整歌词在同一条 `color-lyrics` 响应的两个独立字段里。脚本按时间和原文匹配行，复用已经生成的双语文本。未匹配的行和空行保持原样。无需额外的翻译请求。
+- 手机回放验证了有译文的预览行同步。近期广告非空列表通过模拟数据验证，尚未确认真实广告卡片消失。
 
 ## 单独测试接口
 
@@ -44,11 +52,12 @@
 | `service=edge status=200` | 翻译服务已响应，仍需看是否得到可用译文。 |
 | `hit edge (1/1)` 或 `hit cache` | 已取得翻译或命中缓存，括号内为覆盖行数与总行数。 |
 | `already target language` | 已是目标语言，跳过翻译。 |
+| `preview updated=5/5` | 五行预览已全部同步为双语。空行或缺少翻译时可能少于总行数。 |
 | `rewrite bytes=…` | 已返回响应体。结合 hit 日志判断翻译是否成功。 |
 | `passthrough` | 保留原响应。辅助接口正常时也可能出现。 |
 | `error stage=download` 或 `integrity` | 上游下载或校验失败。检查 GitHub 连接，保留校验。 |
 
-如果没有请求日志，先确认更新了覆写本身，脚本地址以 `/scripts/lyrics.js?v=2` 结尾。若有请求日志但没有 start，检查响应是否完成、大小是否超过 2 MiB。
+如果没有请求日志，先确认更新了覆写本身，脚本地址以 `/scripts/lyrics.js?v=3` 结尾。若有请求日志但没有 start，检查响应是否完成、大小是否超过 2 MiB。
 
 ## 开发
 

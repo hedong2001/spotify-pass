@@ -1,5 +1,5 @@
 name: Spotify 双语歌词
-desc: 请在 Stash 首页开启「覆写」「改写」「MitM」「脚本」。简体中文译文在上。会向第三方查询歌曲和翻译歌词。
+desc: 请在 Stash 首页开启「覆写」「改写」「MitM」「脚本」。播放页预览与完整歌词同步显示双语，简体中文译文在上。会向第三方查询歌曲和翻译歌词。
 homepage: https://github.com/hedong2001/spotify-pass
 http:
   mitm:
@@ -26,5 +26,5 @@ http:
       timeout: 3
 script-providers:
   spotify-pass-lyrics:
-    url: https://raw.githubusercontent.com/hedong2001/spotify-pass/4a2756b2fc6e294fcc9ab4c0dce263b897d21e29/scripts/lyrics.js?v=2
+    url: https://raw.githubusercontent.com/hedong2001/spotify-pass/3e864bccc09bbc5ca6b673e70c3d21d65664628e/scripts/lyrics.js?v=3
     interval: 3600

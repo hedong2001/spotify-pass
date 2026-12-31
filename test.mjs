@@ -91,3 +91,68 @@ assert.match(await check(cases[2],Buffer.from('PRIVATE')),/format error/)
 for(const path of cases.slice(3,7)) assert.match(await check(path,new Uint8Array()),/passthrough|rewrite bytes=/)
 assert.equal(downloads,2)
 console.log('Lyrics logging, cache, integrity and fallback tests passed')
+
+// Synthetic Spotify player messages. Keep timestamps, unknown fields and blank
+// lines intact even when the preview is a reordered subset of the full lyrics.
+function varint(n) {
+  const bytes=[]
+  while(n>=128) {bytes.push((n&127)|128); n>>>=7}
+  return Buffer.from([...bytes,n])
+}
+function field(n, data) {
+  const bytes=Buffer.from(data)
+  return Buffer.concat([varint(n*8+2),varint(bytes.length),bytes])
+}
+function row(n,time,words) {
+  return field(n,Buffer.concat([Buffer.from([8]),varint(time),
+    words ? field(2,words) : Buffer.alloc(0),Buffer.from([32,1])]))
+}
+const lines=['First sample','Second sample','First sample','Final sample']
+const chinese=['第一条测试','第二条测试','重复的测试','最后一条测试']
+const full=lines.map((v,i)=>row(2,1000*i,v))
+const nativeAlt=field(9,Buffer.concat([field(1,'zh-Hans'), ...chinese.map(x=>field(2,x))]))
+const other=[row(17,3000,'Unmatched text'),row(17,4000,''),field(19,[8,123])]
+const input=field(1,Buffer.concat([...full,nativeAlt,row(17,2000,lines[2]),row(17,0,lines[0]),...other]))
+const previewLogs=[], output=[]
+await debug.runInNewContext({
+  $request:{url:capturedShape+cases[2]+'?clientLanguage=en',method:'GET',headers:{}},
+  $response:{body:input,status:200,headers:{}},$argument:rules[1].argument,
+  $persistentStore:{read:k=>cache.get(k),write:()=>true},
+  $httpClient:{get:(_,cb)=>cb('offline'),post:(_,cb)=>cb('offline')},
+  console:{log:s=>previewLogs.push(s)},$done:x=>output.push(x),Uint8Array,setTimeout
+},{timeout:2000})
+assert.equal(output.length,1)
+assert.match(previewLogs.join(' '),/preview updated=2\/4/)
+const wire=Buffer.from(output[0].body)
+for(const i of [0,2]) {
+  const bilingual=chinese[i]+'\n'+lines[i]
+  assert(wire.includes(row(17,1000*i,bilingual)))
+  assert(wire.includes(row(2,1000*i,bilingual)))
+}
+for(const f of other) assert(wire.includes(f))
+assert.doesNotMatch(previewLogs.join(' '),/sample|测试/)
+const recent=ads.http.script.find(r=>r.name==='spotify-pass-recent')
+const recentURL=capturedShape+'podcast-ap4p/leavebehinds/ads'
+const matcher=new RegExp(recent.match)
+assert(matcher.test(recentURL+'?v=1'))
+assert(!patterns.some(r=>r.test(recentURL)))
+assert(!matcher.test(recentURL+'/other'))
+assert(!matcher.test('https://example.org/podcast-ap4p/leavebehinds/ads'))
+const adScript=new vm.Script(ads['script-providers'][recent.name].payload)
+function runRecent(body,status=200,method='POST') {
+  const done=[], logs=[]
+  adScript.runInNewContext({$request:{method,url:recentURL},
+    $response:{status,body,headers:{'Content-Length':'123','content-encoding':'gzip','Content-Type':'application/json'}},
+    $done:v=>done.push(v),console:{log:v=>logs.push(v)}},{timeout:1000})
+  assert.equal(done.length,1)
+  assert.doesNotMatch(logs.join(' '),/PRIVATE/)
+  return JSON.parse(JSON.stringify(done[0]))
+}
+const populated=JSON.stringify({leavebehindAds:[{ad:'PRIVATE'}],requestId:'PRIVATE',other:1})
+const filtered=runRecent(populated)
+assert.deepEqual(JSON.parse(filtered.body),{leavebehindAds:[],requestId:'PRIVATE',other:1})
+assert.deepEqual(filtered.headers,{'Content-Type':'application/json','Cache-Control':'private, no-store'})
+for(const body of ['{}','bad json','{"leavebehindAds":[]}', '{"leavebehindAds":null}']) assert.deepEqual(runRecent(body),{})
+assert.deepEqual(runRecent(populated,503),{})
+assert.deepEqual(runRecent(populated,200,'GET'),{})
+console.log('Player preview and recent ads tests passed')

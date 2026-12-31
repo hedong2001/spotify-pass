@@ -1,5 +1,5 @@
 name: Spotify 广告过滤
-desc: 请在 Stash 首页开启「覆写」「改写」「MitM」「脚本」。过滤首页、搜索页和部分广告请求。
+desc: 请在 Stash 首页开启「覆写」「改写」「MitM」「脚本」。过滤首页、搜索页和部分广告请求，清空播放页近期广告接口的列表。
 homepage: https://github.com/hedong2001/spotify-pass
 http:
   mitm:
@@ -17,7 +17,39 @@ http:
       binary-mode: true
       max-size: 2097152
       timeout: 5
+    - name: spotify-pass-recent
+      match: '^https://(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?/podcast-ap4p/leavebehinds/ads/?(?:\?[^#]*)?$'
+      type: response
+      require-body: true
+      max-size: 1048576
+      timeout: 3
 script-providers:
+  spotify-pass-recent:
+    interval: 86400
+    payload: |
+      // Retain the server's requestId and metadata. Never reject the list request.
+      let result = {}
+      try {
+        if ($request.method === 'POST' && Number($response.status) === 200) {
+          const data = JSON.parse($response.body)
+          if (Array.isArray(data.leavebehindAds)) {
+            const count = data.leavebehindAds.length
+            if (count) {
+              data.leavebehindAds = []
+              const headers = { ...$response.headers }
+              for (const k of Object.keys(headers)) {
+                if (/^(content-length|content-encoding|transfer-encoding|etag|cache-control)$/i.test(k)) delete headers[k]
+              }
+              headers['Cache-Control'] = 'private, no-store'
+              result = {headers, body: JSON.stringify(data)}
+            }
+            console.log('[spotify-pass-recent] removed=' + count)
+          }
+        }
+      } catch (_) {
+        console.log('[spotify-pass-recent] unexpected format, passthrough')
+      }
+      $done(result)
   spotify-pass-ads:
     url: https://raw.githubusercontent.com/LOWERTOP/Shadowrocket-First/164becd1a976eb515326e8851a3b4074ee4cb0b4/JS/Spotify.js
     interval: 86400
