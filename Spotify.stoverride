@@ -1,5 +1,5 @@
 name: Spotify 广告过滤
-desc: 过滤首页、搜索页和部分广告请求。需要启用 HTTPS 解密。
+desc: 请在 Stash 首页开启「覆写」「改写」「MitM」「脚本」。过滤首页、搜索页和部分广告请求。
 homepage: https://github.com/hedong2001/spotify-pass
 http:
   mitm:

@@ -1,5 +1,5 @@
 name: Spotify 接口测试
-desc: 只记录请求类型并通知。歌词和浮动歌词每次提醒，其他请求合计每 30 秒最多提醒一次。测试后请停用。
+desc: 请在 Stash 首页开启「覆写」「改写」「MitM」「脚本」。只记录接口类型并通知。测试后请停用。
 homepage: https://github.com/hedong2001/spotify-pass
 http:
   mitm:

@@ -9,8 +9,12 @@
 
 ## 安装与验证
 
+**先检查 Stash 首页的四个开关，确保「覆写」「改写」「MitM」「脚本」都已开启。** 这些开关也会影响当前配置里的其他规则和脚本，启用前请确认来源可信。订阅文件无法代替你切换首页开关。
+
+如果能看到歌词请求返回 200、脚本资源也已加载，却没有任何脚本日志，优先检查右侧的「改写」和「脚本」。无需为此更换证书或修改 Tunnel 设置。
+
 1. 长按上表链接复制地址，在 Stash 的「覆写」中添加远程覆写，粘贴地址并启用。关闭其他处理相同 Spotify 接口的脚本。
-2. 在 Stash 中启用 HTTP 引擎和 HTTPS 解密。仅安装自己设备上由 Stash 生成的 CA。在 iOS 安装描述文件后，前往「设置 → 通用 → 关于本机 → 证书信任设置」开启对应证书的完全信任。
+2. 如果 MitM 页面已显示证书受信任且生效，可跳过这一步。仅安装自己设备上由 Stash 生成的 CA。在 iOS 安装描述文件后，前往「设置 → 通用 → 关于本机 → 证书信任设置」开启对应证书的完全信任。
 3. 确认脚本资源下载成功，重新启动 Spotify，刷新首页、搜索歌曲或打开一首有歌词的外语歌曲。可在 Stash 日志中检查 spotify-pass-ads 或 spotify-pass-lyrics 是否触发。
 4. 如果出现空白页面或播放异常，逐个停用覆写并重启 Spotify 排查。恢复原配置时删除覆写。若不再使用 HTTPS 解密，也可关闭解密并移除对应证书。
 
@@ -18,12 +22,12 @@
 
 - 这两个覆写只添加 Spotify spclient 主机的解密和改写规则，不改代理节点或会员配置，不提供 Premium 权益。
 - HTTPS 解密使 Stash 能看到匹配主机的明文流量。歌词模块会处理播放状态和歌曲信息，可能向网易云、LRCLIB 及第三方翻译服务发送歌曲信息或歌词文本。介意时只启用广告过滤。
-- 广告覆写直接引用[固定版本的第三方脚本](https://github.com/LOWERTOP/Shadowrocket-First/blob/164becd1a976eb515326e8851a3b4074ee4cb0b4/JS/Spotify.js)。歌词覆写每小时检查本仓库的脚本更新。首次运行会下载同一上游版本，仅提取歌词函数，用 [js-sha256](https://github.com/emn178/js-sha256) 校验后缓存。每次执行前再次校验，下载或校验失败会保留原响应。
-- 已在 Stash 5.1.2 上回放实际的 color-lyrics 和 scrollsita 请求与响应，回放时禁用了外部翻译调用。新版在线翻译仍待播放验证。效果取决于客户端版本、响应格式和外部服务可用性。
+- 广告覆写直接引用[固定版本的第三方脚本](https://github.com/LOWERTOP/Shadowrocket-First/blob/164becd1a976eb515326e8851a3b4074ee4cb0b4/JS/Spotify.js)。歌词覆写引用固定版本脚本。要切换脚本版本，请更新覆写订阅。首次运行会下载同一上游版本，仅提取歌词函数，用 [js-sha256](https://github.com/emn178/js-sha256) 校验后缓存。每次执行前再次校验，下载或校验失败会保留原响应。
+- 在 iOS 的 Stash 5.1.2 上实测，主歌词接口 `color-lyrics` 成功取得译文并返回改写后的 Protobuf 响应。滚动卡片接口 `scrollsita` 也触发了脚本，该次响应原样放行，尚未验证浮动歌词显示。效果取决于客户端版本、响应格式和外部服务可用性。
 
 ## 单独测试接口
 
-先暂停其他 Spotify 覆写（包括旧测试版），保留 Stash MitM，并允许 Stash 发送通知。添加 [Spotify 接口测试（内嵌版）](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify-Test-Inline.stoverride)，重开 Spotify，换歌并展开歌词。内嵌版使用 [Stash 官方示例中的 payload](https://stash.wiki/script/manage-script)，无需另行下载 JavaScript。
+先暂停其他 Spotify 覆写（包括旧测试版），保持首页四个开关开启，并允许 Stash 发送通知。添加 [Spotify 接口测试（内嵌版）](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify-Test-Inline.stoverride)，重开 Spotify，换歌并展开歌词。内嵌版使用 [Stash 官方示例中的 payload](https://stash.wiki/script/manage-script)，无需另行下载 JavaScript。
 
 在 `spotify-pass-inline` 日志中，`hit color-lyrics` 表示命中主歌词请求，`hit scrollsita` 表示命中滚动卡片接口。其他日志只能说明相应的 Spotify 请求触发了脚本。前两类请求每次通知，其他请求合计每 30 秒最多通知一次。脚本不读取正文、不改写请求、不翻译。测试后停用它并恢复原覆写。
 

@@ -1,5 +1,5 @@
 name: Spotify 双语歌词
-desc: 简体中文译文在上。会向第三方查询歌曲和翻译歌词，需要 HTTPS 解密。
+desc: 请在 Stash 首页开启「覆写」「改写」「MitM」「脚本」。简体中文译文在上。会向第三方查询歌曲和翻译歌词。
 homepage: https://github.com/hedong2001/spotify-pass
 http:
   mitm:

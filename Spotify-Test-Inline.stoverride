@@ -1,5 +1,5 @@
 name: Spotify 接口测试（内嵌版）
-desc: 仅记录接口类型并通知。请停用旧测试和歌词覆写，保留 Stash MitM。
+desc: 请在 Stash 首页开启「覆写」「改写」「MitM」「脚本」。只记录接口类型并通知。请停用旧测试和歌词覆写。
 http:
   mitm:
     - gae2-spclient.spotify.com
