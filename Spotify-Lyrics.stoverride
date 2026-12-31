@@ -1,0 +1,22 @@
+name: Spotify 双语歌词
+desc: 简体中文译文在上。会向第三方查询歌曲和翻译歌词，需要 HTTPS 解密。
+homepage: https://github.com/hedong2001/spotify-pass
+http:
+  mitm:
+    - spclient.wg.spotify.com
+    - spclient.spotify.com
+    - '*-spclient.spotify.com'
+    - '*-spclient.wg.spotify.com'
+  script:
+    - name: spotify-pass-lyrics
+      match: '^https://(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?/(?:color-lyrics/v2/track/[A-Za-z0-9]{22}(?:/image/[^/?#]+)?/?|scrollsita/v[0-9]+/scroll/spotify:[^?#]+|extended-metadata/v0/extended-metadata|metadata/4/track/[a-fA-F0-9]{32}|connect-state/v1/devices/[^/?#]+/?)(?:\?[^#]*)?$'
+      type: response
+      argument: 'Lyrics=true&Translate=true&TranslationFirst=true&TargetLanguage=zh-CN&BaiduTranslate=false'
+      require-body: true
+      binary-mode: true
+      max-size: 2097152
+      timeout: 15
+script-providers:
+  spotify-pass-lyrics:
+    url: https://raw.githubusercontent.com/LOWERTOP/Shadowrocket-First/164becd1a976eb515326e8851a3b4074ee4cb0b4/JS/Spotify.js
+    interval: 86400
