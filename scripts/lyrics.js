@@ -5,6 +5,39 @@
   const route = url.match(/^https:\/\/[^/]+\/(color-lyrics|scrollsita|extended-metadata|metadata|connect-state)\//)
   const tag = '[spotify-pass-lyrics] ' + (route ? route[1] : 'unknown') + ' #' + start % 100000
   const log = message => console.log(tag + ' ' + message)
+  // The player renders a separate list of preview rows (17). Match each
+  // to a full row (2) by its original text and time, not its array index.
+  function syncPreview(list, {fields, one, str, string, blob, join}) {
+    try {
+      const previews = list.filter(f => f.number === 17 && f.wire === 2)
+      if (!previews.length) return
+      const changes = new Map()
+      function key(row) {
+        const start = one(row, 1, 0)?.value ?? str(row, 1)
+        return start + '\u0000' + str(row, 2)
+      }
+      for (const f of list) {
+        if (f.number !== 2 || f.wire !== 2) continue
+        // The pinned translator replaces raw but retains the original payload.
+        const source = fields(f.payload)
+        if (!str(source, 2).trim()) continue
+        const words = str(fields(one(fields(f.raw), 2).payload), 2)
+        if (words.includes('\n') && words !== str(source, 2)) changes.set(key(source), words)
+      }
+      const updates = []
+      for (const f of previews) {
+        const row = fields(f.payload)
+        const words = changes.get(key(row))
+        if (!words) continue
+        const value = one(row, 2)
+        updates.push([f, blob(17, join(row.map(x => x === value ? string(2, words) : x.raw)))])
+      }
+      for (const [field, raw] of updates) field.raw = raw
+      log('preview updated=' + updates.length + '/' + previews.length)
+    } catch (_) {
+      log('preview kept: unknown format')
+    }
+  }
   if (typeof $response === 'undefined' || !$response) {
     log('request matched')
     return $done({})
@@ -48,6 +81,8 @@
     // Never compile unverified bytes. Instrument only fixed, known source locations.
     stage = 'compile'
     const source = 'async function runLyrics() {' + code
+      .replaceAll('const payload = join([...native.list.filter(',
+        'syncPreview(native.list, {fields, one, str, string, blob, join}); const payload = join([...native.list.filter(')
       .replace(/const status = Number\(response\?\.status/g,
         'trace("service=" + vendor + " status=" + (Number(response?.status || response?.statusCode) || 0) + (error ? " network-error" : "")); const status = Number(response?.status')
       .replace('if (lyricsAlreadyTarget(lines)) return null;', 'if (lyricsAlreadyTarget(lines)) { trace("already target language"); return null; }')
@@ -55,10 +90,10 @@
       .replace('console.log("Spotify lyrics: Baidu translate error " + code + " " + (data.error_msg || ""));','trace("baidu error");')
       .replace('console.log("Spotify lyrics: response kept after lookup or format error");','trace("lookup or format error");')
       .replace('  (async () => {\n    try {\n      if (!/^https:', '  return (async () => {\n    try {\n      if (!/^https:')
-    const run = new Function('$request','$response','$argument','$httpClient','$persistentStore','$done','console','trace',
+    const run = new Function('$request','$response','$argument','$httpClient','$persistentStore','$done','console','trace','syncPreview',
       source + '\nreturn runLyrics()')
     stage = 'execute'
-    await run($request,$response,typeof $argument === 'string' ? $argument : '',$httpClient,$persistentStore,finish,{log},log)
+    await run($request,$response,typeof $argument === 'string' ? $argument : '',$httpClient,$persistentStore,finish,{log},log,syncPreview)
   } catch (error) {
     log('error stage=' + stage + ' type=' + (error instanceof SyntaxError ? 'syntax' : error instanceof TypeError ? 'type' : 'failure'))
     finish({})
