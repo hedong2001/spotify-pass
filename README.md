@@ -21,6 +21,14 @@
 - 广告覆写直接引用[固定版本的第三方脚本](https://github.com/LOWERTOP/Shadowrocket-First/blob/164becd1a976eb515326e8851a3b4074ee4cb0b4/JS/Spotify.js)。歌词覆写每小时检查本仓库的脚本更新。首次运行会下载同一上游版本，仅提取歌词函数，用 [js-sha256](https://github.com/emn178/js-sha256) 校验后缓存。每次执行前再次校验，下载或校验失败会保留原响应。
 - 已在 Stash 5.1.2 上回放实际的 color-lyrics 和 scrollsita 请求与响应，回放时禁用了外部翻译调用。新版在线翻译仍待播放验证。效果取决于客户端版本、响应格式和外部服务可用性。
 
+## 单独测试接口
+
+先暂停其他 Spotify 覆写，保留 Stash MitM，并允许 Stash 发送通知。添加 [Spotify 接口测试](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify-Test.stoverride)，重开 Spotify，换歌并展开歌词。
+
+在 `spotify-pass-test` 日志中，`hit color-lyrics` 表示命中主歌词请求，`hit scrollsita` 表示命中滚动卡片接口。其他日志只能说明相应的 Spotify 请求触发了脚本。前两类请求每次通知，其他请求合计每 30 秒最多通知一次。脚本不读取正文、不改写请求、不翻译。测试后停用它并恢复原覆写。
+
+开发时运行 `node test-probe.mjs` 即可离线测试。
+
 ## 查看歌词日志
 
 更新原有的 Spotify 双语歌词覆写并确认资源已下载，重新打开 Spotify，换一首外语歌并展开歌词。在 Stash 脚本日志中查找 `spotify-pass-lyrics`。每次脚本调用带有独立短编号，请求和响应编号不同。日志不记录歌词、歌曲 ID、请求地址或密钥。
