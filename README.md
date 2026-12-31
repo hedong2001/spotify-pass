@@ -23,11 +23,11 @@
 
 ## 单独测试接口
 
-先暂停其他 Spotify 覆写，保留 Stash MitM，并允许 Stash 发送通知。添加 [Spotify 接口测试](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify-Test.stoverride)，重开 Spotify，换歌并展开歌词。
+先暂停其他 Spotify 覆写（包括旧测试版），保留 Stash MitM，并允许 Stash 发送通知。添加 [Spotify 接口测试（内嵌版）](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify-Test-Inline.stoverride)，重开 Spotify，换歌并展开歌词。内嵌版使用 [Stash 官方示例中的 payload](https://stash.wiki/script/manage-script)，无需另行下载 JavaScript。
 
-在 `spotify-pass-test` 日志中，`hit color-lyrics` 表示命中主歌词请求，`hit scrollsita` 表示命中滚动卡片接口。其他日志只能说明相应的 Spotify 请求触发了脚本。前两类请求每次通知，其他请求合计每 30 秒最多通知一次。脚本不读取正文、不改写请求、不翻译。测试后停用它并恢复原覆写。
+在 `spotify-pass-inline` 日志中，`hit color-lyrics` 表示命中主歌词请求，`hit scrollsita` 表示命中滚动卡片接口。其他日志只能说明相应的 Spotify 请求触发了脚本。前两类请求每次通知，其他请求合计每 30 秒最多通知一次。脚本不读取正文、不改写请求、不翻译。测试后停用它并恢复原覆写。
 
-开发时运行 `node test-probe.mjs` 即可离线测试。
+[旧版远程脚本测试](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify-Test.stoverride) 保留用于对照，日志名为 `spotify-pass-test`。两个测试版请勿同时启用。运行 `node test-probe.mjs` 可离线测试两版。
 
 ## 查看歌词日志
 

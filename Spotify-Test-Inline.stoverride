@@ -1,0 +1,34 @@
+name: Spotify 接口测试（内嵌版）
+desc: 仅记录接口类型并通知。请停用旧测试和歌词覆写，保留 Stash MitM。
+http:
+  mitm:
+    - gae2-spclient.spotify.com
+    - spclient.wg.spotify.com
+    - spclient.spotify.com
+    - '*-spclient.spotify.com'
+    - '*-spclient.wg.spotify.com'
+  script:
+    - match: ^https:\/\/([a-zA-Z0-9-]+-)?spclient(\.wg)?\.spotify\.com(:443)?\/
+      name: spotify-pass-inline
+      type: request
+script-providers:
+  spotify-pass-inline:
+    interval: 86400
+    payload: |
+      try {
+        const path = $request.url.split('/')[3].split('?')[0]
+        const known = ['color-lyrics', 'scrollsita', 'connect-state', 'extended-metadata', 'metadata']
+        const route = known.includes(path) ? path : 'spclient'
+        console.log('[spotify-pass-inline] hit ' + route)
+        const lyrics = route === 'color-lyrics' || route === 'scrollsita'
+        const key = 'spotify-pass-inline.lastGeneralNotice'
+        const now = Date.now()
+        if (lyrics || now - Number($persistentStore.read(key) || 0) >= 30000) {
+          $notification.post('Spotify 内嵌测试', '已命中 ' + route, 'Stash 请求脚本已执行。')
+          if (!lyrics) $persistentStore.write(String(now), key)
+        }
+      } catch (_) {
+        console.log('[spotify-pass-inline] notice or storage unavailable')
+      } finally {
+        $done({})
+      }
