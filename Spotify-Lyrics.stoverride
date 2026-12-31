@@ -15,8 +15,8 @@ http:
       require-body: true
       binary-mode: true
       max-size: 2097152
-      timeout: 15
+      timeout: 26
 script-providers:
   spotify-pass-lyrics:
-    url: https://raw.githubusercontent.com/LOWERTOP/Shadowrocket-First/164becd1a976eb515326e8851a3b4074ee4cb0b4/JS/Spotify.js
-    interval: 86400
+    url: https://raw.githubusercontent.com/hedong2001/spotify-pass/main/scripts/lyrics.js
+    interval: 3600

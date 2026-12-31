@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import vm from 'node:vm'
@@ -12,7 +13,7 @@ const rules = [ads, lyrics].map(config => {
   rule.url = config['script-providers'][rule.name].url
   return rule
 })
-assert.equal(rules[0].url, rules[1].url)
+assert.ok(rules[1].url.endsWith('/scripts/lyrics.js'))
 const block = ads.http['url-rewrite'][0].split(' ')[0]
 const patterns = [...rules.map(r => r.match),block].map(p => new RegExp(p))
 const origin = 'https://spclient.wg.spotify.com/'
@@ -30,8 +31,9 @@ for (const url of [origin+'bootstrap/v1/bootstrap',origin+'nebula/v1/configurati
   assert(!patterns.some(re=>re.test(url)),url)
 }
 // Use synthetic payloads only. No Spotify or translation requests.
-const script = new vm.Script(execFileSync('curl',['-fsSL',rules[0].url],{encoding:'utf8'}))
-for (const [i,path] of cases.slice(0,7).entries()) {
+const raw = execFileSync('curl',['-fsSL',rules[0].url],{encoding:'utf8'})
+const script = new vm.Script(raw)
+for (const [i,path] of cases.slice(0,2).entries()) {
   const body = new Uint8Array(i===1?12004:0)
   if (i===1) body.set([0x32,0xe1,0x5d])
   const outputs=[]
@@ -42,3 +44,36 @@ for (const [i,path] of cases.slice(0,7).entries()) {
   if(i===1) assert.equal(outputs[0].body[0],0x7a)
 }
 console.log('YAML, URL matching and script smoke tests passed')
+const debug = new vm.Script(readFileSync('scripts/lyrics.js','utf8'))
+const cache = new Map()
+let downloads = 0
+async function check(path, body, status=200, upstream=raw) {
+  const logs=[], results=[]
+  await debug.runInNewContext({
+    $request:{url:origin+path+'?format=json&secret=PRIVATE',method:'GET',headers:{}},
+    $response:{body,status,headers:{}},$argument:rules[1].argument,
+    $persistentStore:{read:k=>cache.get(k),write:(v,k)=>!!cache.set(k,v)},
+    $httpClient:{
+      get:({url},cb)=>{
+        if(url===rules[0].url){downloads++;cb(null,{status:200},upstream)}
+        else cb('PRIVATE',{status:503},'')
+      },
+      post:(_,cb)=>cb('PRIVATE',{status:503},'')
+    },
+    console:{log:line=>logs.push(line)}, $done:x=>results.push(x),Uint8Array,setTimeout
+  },{timeout:2000})
+  assert.equal(results.length,1)
+  const out=logs.join('\n')
+  assert.match(out,/start status=/)
+  assert.doesNotMatch(out,/PRIVATE|aaaaaaaaaaaaaaaaaaaaaa|测试中文数据/)
+  return out
+}
+const sample=Buffer.from(JSON.stringify({lyrics:{lines:[{words:'测试中文数据',startTimeMs:'0'}]}}))
+assert.match(await check(cases[2],sample,503),/passthrough/)
+assert.equal(downloads,0)
+assert.match(await check(cases[2],sample,200,raw.replace('async function runLyrics() {','async function runLyrics() {throw 1;')),/stage=integrity/)
+assert.match(await check(cases[2],sample),/rewrite bytes=/)
+assert.match(await check(cases[2],Buffer.from('PRIVATE')),/format error/)
+for(const path of cases.slice(3,7)) assert.match(await check(path,new Uint8Array()),/passthrough|rewrite bytes=/)
+assert.equal(downloads,2)
+console.log('Lyrics logging, cache, integrity and fallback tests passed')
