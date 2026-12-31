@@ -19,14 +19,15 @@
 - 这两个覆写只添加 Spotify spclient 主机的解密和改写规则，不改代理节点或会员配置，不提供 Premium 权益。
 - HTTPS 解密使 Stash 能看到匹配主机的明文流量。歌词模块会处理播放状态和歌曲信息，可能向网易云、LRCLIB 及第三方翻译服务发送歌曲信息或歌词文本。介意时只启用广告过滤。
 - 广告覆写直接引用[固定版本的第三方脚本](https://github.com/LOWERTOP/Shadowrocket-First/blob/164becd1a976eb515326e8851a3b4074ee4cb0b4/JS/Spotify.js)。歌词覆写每小时检查本仓库的脚本更新。首次运行会下载同一上游版本，仅提取歌词函数，用 [js-sha256](https://github.com/emn178/js-sha256) 校验后缓存。每次执行前再次校验，下载或校验失败会保留原响应。
-- 已在本地和 Stash 5.1.2 的脚本引擎中测试模拟响应。尚未验证 Spotify 实际播放。效果取决于客户端版本、响应格式和外部服务可用性。
+- 已在 Stash 5.1.2 上回放实际的 color-lyrics 和 scrollsita 请求与响应，回放时禁用了外部翻译调用。新版在线翻译仍待播放验证。效果取决于客户端版本、响应格式和外部服务可用性。
 
 ## 查看歌词日志
 
-更新原有的 Spotify 双语歌词覆写并确认资源已下载，重新打开 Spotify，换一首外语歌并展开歌词。在 Stash 脚本日志中查找 `spotify-pass-lyrics`。同一次调用带有相同的短编号。日志不记录歌词、歌曲 ID、请求地址或密钥。
+更新原有的 Spotify 双语歌词覆写并确认资源已下载，重新打开 Spotify，换一首外语歌并展开歌词。在 Stash 脚本日志中查找 `spotify-pass-lyrics`。每次脚本调用带有独立短编号，请求和响应编号不同。日志不记录歌词、歌曲 ID、请求地址或密钥。
 
 | 日志 | 含义 |
 | --- | --- |
+| `request matched` | 主歌词或浮动歌词的请求已命中。请求阶段只记日志，不修改请求。 |
 | `color-lyrics … start` | 命中歌词响应。只有 metadata 或 connect-state 时还不能确认歌词请求命中。 |
 | `service=edge status=200` | 翻译服务已响应，仍需看是否得到可用译文。 |
 | `hit edge (1/1)` 或 `hit cache` | 已取得翻译或命中缓存，括号内为覆盖行数与总行数。 |
@@ -35,7 +36,7 @@
 | `passthrough` | 保留原响应。辅助接口正常时也可能出现。 |
 | `error stage=download` 或 `integrity` | 上游下载或校验失败。检查 GitHub 连接，保留校验。 |
 
-如果完全没有 start 日志，先确认覆写中脚本地址以 `/scripts/lyrics.js` 结尾，再检查 HTTPS 解密和响应大小限制（2 MiB）。
+如果没有请求日志，先确认更新了覆写本身，脚本地址以 `/scripts/lyrics.js?v=2` 结尾。若有请求日志但没有 start，检查响应是否完成、大小是否超过 2 MiB。
 
 ## 开发
 

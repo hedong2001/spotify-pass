@@ -13,7 +13,7 @@ const rules = [ads, lyrics].map(config => {
   rule.url = config['script-providers'][rule.name].url
   return rule
 })
-assert.ok(rules[1].url.endsWith('/scripts/lyrics.js'))
+assert.ok(new URL(rules[1].url).pathname.endsWith('/scripts/lyrics.js'))
 const block = ads.http['url-rewrite'][0].split(' ')[0]
 const patterns = [...rules.map(r => r.match),block].map(p => new RegExp(p))
 const origin = 'https://spclient.wg.spotify.com/'
@@ -45,6 +45,20 @@ for (const [i,path] of cases.slice(0,2).entries()) {
 }
 console.log('YAML, URL matching and script smoke tests passed')
 const debug = new vm.Script(readFileSync('scripts/lyrics.js','utf8'))
+const request = lyrics.http.script.find(r => r.type === 'request')
+assert.equal(request.name, rules[1].name)
+const capturedShape = 'https://gae2-spclient.spotify.com:443/'
+for (const suffix of [cases[2]+'?clientLanguage=en',cases[3]+'?play_context_uri=spotify%3Atrack%3Atest']) {
+  const url = capturedShape + suffix
+  assert(patterns[1].test(url) && new RegExp(request.match).test(url))
+  const logs=[], done=[]
+  await debug.runInNewContext({$request:{url},console:{log:x=>logs.push(x)},$done:x=>done.push(x)})
+  assert.equal(done.length,1)
+  assert.equal(JSON.stringify(done[0]),'{}')
+  assert.match(logs.join(' '),/request matched/)
+  assert.doesNotMatch(logs.join(' '),/clientLanguage|play_context_uri|aaaaaaaaaaaaaaaaaaaaaa/)
+}
+assert(!new RegExp(request.match).test(capturedShape + cases[5]))
 const cache = new Map()
 let downloads = 0
 async function check(path, body, status=200, upstream=raw) {

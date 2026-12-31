@@ -5,6 +5,10 @@
   const route = url.match(/^https:\/\/[^/]+\/(color-lyrics|scrollsita|extended-metadata|metadata|connect-state)\//)
   const tag = '[spotify-pass-lyrics] ' + (route ? route[1] : 'unknown') + ' #' + start % 100000
   const log = message => console.log(tag + ' ' + message)
+  if (typeof $response === 'undefined' || !$response) {
+    log('request matched')
+    return $done({})
+  }
   const status = Number($response.status || $response.statusCode) || 0
   const size = body => body ? body.byteLength || body.length || 0 : 0
   let finished = false
