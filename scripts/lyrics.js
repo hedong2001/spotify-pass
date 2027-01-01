@@ -3,8 +3,26 @@
   const start = Date.now()
   const url = String($request.url || '')
   const route = url.match(/^https:\/\/[^/]+\/(color-lyrics|scrollsita|extended-metadata|metadata|connect-state)\//)
-  const tag = '[spotify-pass-lyrics] ' + (route ? route[1] : 'unknown') + ' #' + start % 100000
+  const playerOnly = typeof $argument === 'string' && $argument === 'PlayerAdsOnly=true'
+  const tag = (playerOnly ? '[spotify-pass-player] ' : '[spotify-pass-lyrics] ') + (route ? route[1] : 'unknown') + ' #' + start % 100000
   const log = message => console.log(tag + ' ' + message)
+  // A scrollsita section may hold different cards in field 36. Only the
+  // marker at 36 -> 1 -> 2 -> 4 identifies the recent-ad card.
+  function isRecentAd(section, fields, one) {
+    const marker = 'leavebehind'
+    try {
+      if (one(section, 5)) return false // Never drop the lyric preview.
+      let payload = one(section, 36)?.payload
+      for (const number of [1, 2, 4]) {
+        if (!payload) return false
+        payload = one(fields(payload), number)?.payload
+      }
+      return payload?.length === marker.length &&
+        payload.every((byte, i) => byte === marker.charCodeAt(i))
+    } catch (_) {
+      return false
+    }
+  }
   // The player renders a separate list of preview rows (17). Match each
   // to a full row (2) by its original text and time, not its array index.
   function syncPreview(list, {fields, one, str, string, blob, join}) {
@@ -55,6 +73,7 @@
   let stage = 'start'
   try {
     log('start status=' + status + ' bytes=' + size($response.body))
+    if (playerOnly && route?.[1] !== 'scrollsita') return finish({})
     if (!route || (status !== 200 && !(status === 404 && route[1] === 'color-lyrics'))) return finish({})
     const hash = 'd113273235a07fb8bf8e6a518697585549c92f16e0a17282166390fc3c3afaae'
     const key = 'spotify-pass.source.' + hash
@@ -81,6 +100,9 @@
     // Never compile unverified bytes. Instrument only fixed, known source locations.
     stage = 'compile'
     const source = 'async function runLyrics() {' + code
+      .replace('if (section.some(s => s.number === 30 && s.wire === 2)) continue;',
+        'if (isRecentAd(section, fields, one)) { trace("removed recent ad card"); continue; }' +
+        'if (!playerOnly && section.some(s => s.number === 30 && s.wire === 2)) continue;')
       .replaceAll('const payload = join([...native.list.filter(',
         'syncPreview(native.list, {fields, one, str, string, blob, join}); const payload = join([...native.list.filter(')
       .replace(/const status = Number\(response\?\.status/g,
@@ -90,10 +112,11 @@
       .replace('console.log("Spotify lyrics: Baidu translate error " + code + " " + (data.error_msg || ""));','trace("baidu error");')
       .replace('console.log("Spotify lyrics: response kept after lookup or format error");','trace("lookup or format error");')
       .replace('  (async () => {\n    try {\n      if (!/^https:', '  return (async () => {\n    try {\n      if (!/^https:')
-    const run = new Function('$request','$response','$argument','$httpClient','$persistentStore','$done','console','trace','syncPreview',
+    const run = new Function('$request','$response','$argument','$httpClient','$persistentStore','$done','console','trace','syncPreview','isRecentAd','playerOnly',
       source + '\nreturn runLyrics()')
     stage = 'execute'
-    await run($request,$response,typeof $argument === 'string' ? $argument : '',$httpClient,$persistentStore,finish,{log},log,syncPreview)
+    const args = playerOnly ? 'Lyrics=false&Translate=false' : (typeof $argument === 'string' ? $argument : '')
+    await run($request,$response,args,$httpClient,$persistentStore,finish,{log},log,syncPreview,isRecentAd,playerOnly)
   } catch (error) {
     log('error stage=' + stage + ' type=' + (error instanceof SyntaxError ? 'syntax' : error instanceof TypeError ? 'type' : 'failure'))
     finish({})
