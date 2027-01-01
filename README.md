@@ -1,11 +1,14 @@
 # spotify-pass
 
-适用于 Stash 的两个独立覆写，可单独使用或同时开启。无需替换现有代理配置。
+广告过滤可与任一歌词覆写同时开启。两种歌词覆写请只选一个。无需替换现有代理配置。
 
 | 复制订阅链接 | 功能 |
 | --- | --- |
 | [Spotify 广告过滤](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify.stoverride) | 过滤首页和搜索页部分广告，过滤播放页近期广告卡片和列表，拒绝部分广告请求。无法保证移除音频广告。 |
 | [Spotify 双语歌词](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify-Lyrics.stoverride) | 歌词补全、简体中文翻译及播放页双语歌词预览。默认译文在上，无需百度密钥。 |
+| [Spotify 双语歌词（DeepSeek）](https://raw.githubusercontent.com/hedong2001/spotify-pass/main/Spotify-DeepSeek.stoverride) | 支持 Stash 覆写参数，AI 默认关闭。 |
+
+在 DeepSeek 覆写的参数中打开「启用 AI 翻译」，填写 DeepSeek API Key，选择 Flash（默认）或 V4 Pro。请勿将密钥写入订阅链接。已有译文、缓存和网易云人工译文优先。启用后会将待翻译歌词发给 DeepSeek，可能产生 API 费用。关闭开关、留空密钥或 AI 请求失败时使用原翻译流程。日志中 `hit deepseek` 表示采用 AI 译文。更新脚本后运行 `node build-deepseek.mjs` 重新生成内嵌覆写。
 
 ## 安装与验证
 

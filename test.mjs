@@ -197,3 +197,42 @@ for(const args of [player.argument,rules[1].argument]) {
 }
 assert.equal(await play(list(section(field(30,[]))),player.argument),undefined)
 console.log('Recent ad card removal, byte preservation and repeated filtering passed')
+
+const aiConfig = load('Spotify-DeepSeek.stoverride')
+assert.equal(aiConfig['script-providers'][request.name].payload,readFileSync('scripts/lyrics.js','utf8'))
+const aiCache = new Map(cache)
+let calls=0
+assert.equal(aiConfig['arguments-version'],1)
+const defaults = Object.fromEntries(Object.entries(aiConfig.arguments).map(([k,v])=>[k,v.default]))
+let sent
+async function aiTest(content, options={enabled:true,key:'PRIVATE',model:'deepseek-v4-pro'}) {
+  const values={...defaults,...options}
+  const argument=aiConfig.http.script[0].argument.replace(/\$\{args\.(\w+)\|json\}/g,(_,k)=>JSON.stringify(values[k]))
+  const logs=[]
+  await debug.runInNewContext({
+    $request:{url:origin+cases[2],method:'GET',headers:{}},
+    $response:{body:field(1,Buffer.concat(full)),status:200,headers:{}},
+    $argument:argument,
+    $persistentStore:{read:k=>aiCache.get(k),write:(v,k)=>!!aiCache.set(k,v)},
+    $httpClient:{get:(_,cb)=>cb('offline'),post:(req,cb)=>{
+      if(req.url!=='https://api.deepseek.com/chat/completions') return cb('offline')
+      sent=req
+      calls++
+      cb(null,{status:200},JSON.stringify({choices:[{finish_reason:'stop',message:{content}}]}))
+    }},
+    console:{log:s=>logs.push(s)},$done:()=>{},Uint8Array,setTimeout
+  },{timeout:2000})
+  const out=logs.join(' ')
+  assert.doesNotMatch(out,/PRIVATE|error stage/)
+  return out
+}
+await aiTest('',{key:'PRIVATE'})
+await aiTest('',{enabled:true})
+assert.equal(calls,0)
+assert.match(await aiTest('{}'),/deepseek fallback/)
+assert.match(await aiTest(JSON.stringify({...chinese})),/hit deepseek/)
+assert.equal(sent.headers.Authorization,'Bearer PRIVATE')
+assert.equal(JSON.parse(sent.body).model,'deepseek-v4-pro')
+assert.match(await aiTest(''),/hit cache/)
+assert.equal(calls,2)
+console.log('DeepSeek fallback, translation and cache passed')
