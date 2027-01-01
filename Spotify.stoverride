@@ -1,5 +1,5 @@
 name: Spotify 广告过滤
-desc: 请在 Stash 首页开启「覆写」「改写」「MitM」「脚本」。过滤首页、搜索页和部分广告请求，清空播放页近期广告接口的列表。
+desc: 请在 Stash 首页开启「覆写」「改写」「MitM」「脚本」。过滤首页、搜索页和部分广告请求，过滤播放页「近期广告」卡片和列表。
 homepage: https://github.com/hedong2001/spotify-pass
 http:
   mitm:
@@ -17,6 +17,15 @@ http:
       binary-mode: true
       max-size: 2097152
       timeout: 5
+    - name: spotify-pass-player
+      match: '^https://(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?/scrollsita/v[0-9]+/scroll/spotify:track:[^/?#]+/?(?:\?[^#]*)?$'
+      type: response
+      engine: jsc
+      argument: 'PlayerAdsOnly=true'
+      require-body: true
+      binary-mode: true
+      max-size: 2097152
+      timeout: 10
     - name: spotify-pass-recent
       match: '^https://(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?/podcast-ap4p/leavebehinds/ads/?(?:\?[^#]*)?$'
       type: response
@@ -24,6 +33,9 @@ http:
       max-size: 1048576
       timeout: 3
 script-providers:
+  spotify-pass-player:
+    url: https://raw.githubusercontent.com/hedong2001/spotify-pass/f69d1a19292d56eae3027e5b02dc8f1f267b86ed/scripts/lyrics.js?v=4
+    interval: 3600
   spotify-pass-recent:
     interval: 86400
     payload: |

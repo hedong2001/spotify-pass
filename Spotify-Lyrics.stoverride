@@ -26,5 +26,5 @@ http:
       timeout: 3
 script-providers:
   spotify-pass-lyrics:
-    url: https://raw.githubusercontent.com/hedong2001/spotify-pass/3e864bccc09bbc5ca6b673e70c3d21d65664628e/scripts/lyrics.js?v=3
+    url: https://raw.githubusercontent.com/hedong2001/spotify-pass/f69d1a19292d56eae3027e5b02dc8f1f267b86ed/scripts/lyrics.js?v=4
     interval: 3600

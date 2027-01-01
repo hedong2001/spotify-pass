@@ -156,3 +156,44 @@ for(const body of ['{}','bad json','{"leavebehindAds":[]}', '{"leavebehindAds":n
 assert.deepEqual(runRecent(populated,503),{})
 assert.deepEqual(runRecent(populated,200,'GET'),{})
 console.log('Player preview and recent ads tests passed')
+
+// scrollsita: the same response can pass through both installed overrides.
+const player = ads.http.script.find(r=>r.name==='spotify-pass-player')
+assert.equal(player.argument,'PlayerAdsOnly=true')
+assert.equal(ads['script-providers'][player.name].url,rules[1].url)
+const playerURL=capturedShape+'scrollsita/v1/scroll/spotify:track:'+'a'.repeat(22)+'?test=1'
+assert(new RegExp(player.match).test(playerURL))
+for (const suffix of ['color-lyrics/v2/track/test','scrollsita/v1/scroll/spotify:episode:test','other?next=/scrollsita/v1/scroll/spotify:track:test']) {
+  assert(!new RegExp(player.match).test(capturedShape+suffix))
+}
+const markerCard = marker=>field(36,field(1,field(2,field(4,marker))))
+const section = (...data)=>field(1,Buffer.concat([field(23,'key'),...data]))
+const recentCard = section(markerCard('leavebehind'))
+const lyricCard = section(field(5,field(1,'spotify:track:test')))
+const normalCard = section(markerCard('other'))
+const unknownCard = section(field(36,[0xff]))
+const mixed = section(field(5,[]),markerCard('leavebehind'))
+const list = (...data)=>Buffer.concat([field(1,Buffer.concat(data)),field(2,'tail')])
+const kept = [lyricCard,normalCard,unknownCard,mixed,section(field(2,'leavebehind'))]
+const clean = list(...kept)
+const withAds = list(recentCard,...kept,recentCard)
+async function play(bytes,argument,status=200) {
+  const results=[],logs=[]
+  await debug.runInNewContext({
+    $request:{url:playerURL,method:'GET'},$response:{body:bytes,status,headers:{}},
+    $argument:argument,$persistentStore:{read:k=>cache.get(k),write:()=>true},
+    $httpClient:{},console:{log:s=>logs.push(s)},$done:v=>results.push(v),Uint8Array,setTimeout
+  },{timeout:2000})
+  assert.equal(results.length,1)
+  assert.doesNotMatch(logs.join(' '),/error stage|network-error/)
+  return results[0].body
+}
+for(const args of [player.argument,rules[1].argument]) {
+  const filtered = await play(withAds,args)
+  assert.deepEqual(Buffer.from(filtered),clean)
+  assert.equal(await play(filtered,args),undefined)
+  assert.equal(await play(withAds,args,503),undefined)
+  assert.equal(await play(withAds.subarray(0,-1),args),undefined)
+}
+assert.equal(await play(list(section(field(30,[]))),player.argument),undefined)
+console.log('Recent ad card removal, byte preservation and repeated filtering passed')
